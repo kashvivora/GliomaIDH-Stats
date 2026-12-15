@@ -1,6 +1,6 @@
 # GliomaIDH-Stats
 
-IDH mutation, gene expression, and survival in adult lower-grade gliomas (TCGA), analysed in Python.
+IDH mutation, gene expression, and survival in lower-grade gliomas (TCGA), analysed in Python.
 
 **Status:** in progress
 
@@ -83,6 +83,9 @@ To be added after the analysis is finished (summary tables, key findings, and fi
 - Small subgroups after splitting by grade and age.
 - Bulk RNA mixes many cell types.
 - One cohort, unless a second one (such as CGGA) is added.
+- The IDH-wildtype group is small (98 samples) and mixed, and can include tumours that behave like glioblastoma.
+- One sample with a non-hotspot IDH2 change (`p.V217delinsEGM`) was excluded from the main comparison.
+- The cohort includes patients aged 14 to 87, so it is not limited to adults.
 
 ## References
 
