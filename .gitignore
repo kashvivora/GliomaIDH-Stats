@@ -1,0 +1,33 @@
+# Virtual environment
+.venv/
+
+# Python bytecode and cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+
+# Large raw data files in data/raw/ (keep .gitkeep)
+data/raw/*.tsv
+data/raw/*.csv
+data/raw/*.txt
+data/raw/*.gz
+data/raw/*.tar.gz
+data/raw/*.parquet
+!data/raw/.gitkeep
+
+# practice 
+practice_dataset.py
+practice_plots.py
+practice_figures/
+practice_stats.py
+
+inspect_data.py
+data/processed/expression_clean.csv.gz
