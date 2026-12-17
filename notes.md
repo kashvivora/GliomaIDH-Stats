@@ -51,11 +51,11 @@
 - **Patients / deaths:** G2 Mutant 224 / 30, G2 Wildtype 24 / 7, G3 Mutant 189 / 43, G3 Wildtype 74 / 45. 1 patient (Mutant, censored) has no grade and is left out of this split only.
 - **Reading:** in both grades the Mutant curve stays above the Wildtype curve, so grade alone does not explain the overall gap.
 - **Grade 2 results (Dec 17):** log-rank statistic 13.21, p = 2.79e-04. 5-year survival: Mutant 83.6% (40 at risk at 60 mo), Wildtype 58.7% (only 2 at risk). The printed medians (Mutant 130.8, Wildtype 117.4 months) are not reliable and are not quoted: the Wildtype median comes from a single patient, and the Mutant median is past the plot end where fewer than 10 are at risk.
-- **Grade 2 caution:** Wildtype has only 24 patients and 7 deaths (5 in the first 24 months), and the confidence bands overlap after about 50 months. The drop to zero at about 117 months is a single patient. A weak result here means too little data, not no effect.
+- **Grade 2 caution:** Wildtype has only 24 patients and 7 deaths (5 in the first 24 months), and the confidence bands overlap after about 50 months. The drop to zero at about 117 months, seen in the first version of the plot that ran to 120 months, is a single patient and is no longer in the 0 to 72 month figure.
 - **Grade 3 results (Dec 17):** log-rank statistic 63.22, p = 1.85e-15. Median survival: Mutant 75.0 months (past the plot end at 72 months, with few at risk, so rough), Wildtype 20.0 months. 5-year survival: Mutant 58.9% (22 at risk), Wildtype 8.2% (only 2 at risk, very uncertain).
 - **Grade 3 is the clearest comparison:** 74 Wildtype with 45 deaths and 189 Mutant with 43 deaths. The confidence bands separate after about the first year (read from the plot).
 - **Grade matters on its own:** within Mutant, 5-year survival is 83.6% (G2) vs 58.9% (G3). So grade has to be taken into account in the Cox model.
-- **Grade plot axes:** the "10 Mutant at risk" rule was applied per grade: G2 runs 0 to 120 months, G3 runs 0 to 72 months. The two plots are not on the same scale.
+- **Grade plot axes:** both grade plots use 0 to 72 months, the same axis as the age plots (see the Subgroup plot axis rule in the Decisions & Rules Log). The first version of the G2 plot ran to 120 months.
 - **Figures:** `figures/km_grade_G2.png`, `figures/km_grade_G3.png`
 
 ### Age split (unadjusted for grade)
@@ -63,7 +63,7 @@
 - **Patients / deaths:** Younger Mutant 230 / 39, Younger Wildtype 24 / 7, Older Mutant 184 / 34, Older Wildtype 74 / 45.
 - **Older group (Dec 18):** log-rank statistic 83.33, p = 6.94e-20. Median survival: Mutant 78.2 months (past the plot end at 72 months, so rough), Wildtype 19.5 months. 5-year survival: Mutant 65.6% (20 at risk). The Wildtype 5-year number (6.5%) rests on 1 patient and is not quoted.
 - **Younger group (Dec 18):** log-rank statistic 2.37, p = 0.124. 5-year survival: Mutant 77.4% (42 at risk). Wildtype has only 24 patients and 7 deaths, with 3 at risk at 60 months, so its 5-year number (53.2%) and median (133.7 months, one patient) are not quoted. The confidence bands overlap heavily, so this means too little data to tell, not no effect.
-- **Figures:** `figures/km_age_younger.png` (0 to 120 months), `figures/km_age_older.png` (0 to 72 months). The two plots are not on the same x-axis scale.
+- **Figures:** `figures/km_age_younger.png` and `figures/km_age_older.png`, both 0 to 72 months.
 - **Caution:** subgroup p-values are descriptive and are not corrected for multiple testing.
 - **Age vs grade check (Dec 18):** Wildtype Older: 12 G2 / 62 G3. Wildtype Younger: 12 G2 / 12 G3. Mutant Older: 93 / 91. Mutant Younger: 131 / 98 (1 missing grade). Age and grade are related (older Wildtype is mostly G3) but are not the same split. The equal Wildtype sizes and death counts in the age and grade splits (24 / 7 and 74 / 45) are different patients.
 ### Cox model (IDH, age, and grade together)
@@ -84,7 +84,8 @@
 - **Survival:** `OS_STATUS` becomes 0 (living, censored) and 1 (deceased). Living patients stay in.
 - **Names used in every script:** `IDH-Mutant`, `IDH-Wildtype`, `IDH_STATUS`, `OS_EVENT`, `OS_MONTHS_NUM`, `AGE_NUM`, `GRADE`.
 - **Survival plot:** x-axis ticks every 24 months, with 60 months (5 years) marked and a number-at-risk table under the plot. Only patients with survival data are used (the one patient without it is dropped in the script with `dropna`, not left to the model).
-- **X-axis limit rule:** stop at the last 12-month mark where the larger group (Mutant) still has at least 10 patients at risk. Applied to the overall plot (132 months) and to each grade plot (G2 120 months, G3 72 months).
+- **X-axis limit rule:** stop at the last 12-month mark where the larger group (Mutant) still has at least 10 patients at risk. For the overall plot this gives 132 months.
+- **Subgroup plot axis (changed Dec 18):** the four subgroup plots (grade 2, grade 3, younger, older) all use 0 to 72 months, so they can be compared side by side. 72 months is the last 12-month mark where every subgroup still has at least 10 Mutant patients at risk (the grade 3 and older groups limit it). Only the pictures are cut: medians, 5-year survival, and p-values use all patients.
 - **When to trust a survival number:** quote a median or 5-year survival without a caution only if at least 10 patients are at risk at that time. Otherwise write the at-risk count next to it and mark it uncertain, or do not quote it.
 - **Median survival:** take it from the Kaplan-Meier curve, not from the median of all observed times, which mixes deaths and censored patients.
 - **Grade plots:** show 95% confidence bands, so the uncertainty in small groups is visible.
