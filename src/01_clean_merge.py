@@ -1,7 +1,7 @@
 from pathlib import Path
 import pandas as pd
 
-# Run this from the project folder:  python src/01_clean_merge.py
+# Run this from the project folder:  python src/01_clean_merge.py-
 raw_dir = Path("data/raw")
 out_dir = Path("data/processed")
 out_dir.mkdir(parents=True, exist_ok=True)
@@ -12,14 +12,20 @@ sample = pd.read_csv(raw_dir / "data_clinical_sample.txt", sep="\t", comment="#"
 mut = pd.read_csv(raw_dir / "data_mutations.txt", sep="\t", comment="#", low_memory=False)
 expr = pd.read_csv(raw_dir / "data_mrna_seq_v2_rsem.txt", sep="\t", comment="#", low_memory=False)
 
+# Reads cases_sequenced.txt as text and loops line by line.
 seq_ids = []
 for line in (raw_dir / "cases_sequenced.txt").read_text(encoding="utf-8", errors="ignore").splitlines():
+# Finds the line starting with "case_list_ids:", splits at the first colon (split(":", 1)), splits the ID list on tabs ("\t"), strips whitespace, and drops empty strings.
     if line.startswith("case_list_ids:"):
         seq_ids = [x.strip() for x in line.split(":", 1)[1].strip().split("\t") if x.strip()]
 seq_set = set(seq_ids)
 
 # ---------- Part 1: IDH hotspot labels & odd-sample check ----------
+
+# Filters mut to rows where Hugo_Symbol is "IDH1" or "IDH2", and makes a .copy()
 idh_all = mut[mut["Hugo_Symbol"].isin(["IDH1", "IDH2"])].copy()
+
+#
 is_hotspot = (
     ((idh_all["Hugo_Symbol"] == "IDH1") & idh_all["HGVSp_Short"].astype(str).str.startswith("p.R132"))
     | ((idh_all["Hugo_Symbol"] == "IDH2") & idh_all["HGVSp_Short"].astype(str).str.startswith("p.R172"))
@@ -27,6 +33,7 @@ is_hotspot = (
 non_hotspot_samples = set(idh_all.loc[~is_hotspot, "Tumor_Sample_Barcode"].dropna().astype(str))
 hotspot_samples = set(idh_all.loc[is_hotspot, "Tumor_Sample_Barcode"].dropna().astype(str))
 
+# Prints any non-hotspot samples (TCGA-P5-A72U-01) and checks whether any sample appears in both sets (hotspot_samples & non_hotspot_samples).
 print("Non-hotspot IDH samples:", sorted(non_hotspot_samples))
 print("Overlap between hotspot and non-hotspot samples:", sorted(hotspot_samples & non_hotspot_samples))
 
@@ -54,6 +61,7 @@ patient_df["OS_EVENT"] = patient_df["OS_STATUS"].map(status_map)
 patient_df["OS_MONTHS_NUM"] = pd.to_numeric(patient_df["OS_MONTHS"], errors="coerce")
 patient_df["AGE_NUM"] = pd.to_numeric(patient_df["AGE"], errors="coerce")
 
+# Inner-joins sample_df and patient_df on PATIENT_ID so only patients present in both clinical tables are kept, carrying over the selected sample and patient columns.
 merged_df = pd.merge(
     sample_df[["PATIENT_ID", "SAMPLE_ID", "GRADE", "SEQUENCED", "IDH_STATUS"]],
     patient_df[["PATIENT_ID", "AGE_NUM", "OS_MONTHS_NUM", "OS_STATUS", "OS_EVENT"]],
@@ -66,11 +74,12 @@ cohort_df = merged_df[merged_df["IDH_STATUS"].isin(["IDH-Mutant", "IDH-Wildtype"
 
 
 # Clean expression matrix: drop missing gene names, keep the highest-mean row for repeated names
-expr_clean = expr.dropna(subset=["Hugo_Symbol"]).copy()
-expr_sample_cols = [c for c in expr_clean.columns if c not in ("Hugo_Symbol", "Entrez_Gene_Id")]
+
+expr_clean = expr.dropna(subset=["Hugo_Symbol"]).copy()  # Remove rows with missing gene symbols
+expr_sample_cols = [c for c in expr_clean.columns if c not in ("Hugo_Symbol", "Entrez_Gene_Id")]   # List all cols except Hugo_Symbol and Entrez_Gene_Id
 expr_clean[expr_sample_cols] = expr_clean[expr_sample_cols].apply(pd.to_numeric, errors="coerce")
 expr_clean = expr_clean.copy()
-expr_clean["_mean_expr"] = expr_clean[expr_sample_cols].mean(axis=1, skipna=True)
+expr_clean["_mean_expr"] = expr_clean[expr_sample_cols].mean(axis=1, skipna=True) # Mean expression across samples per row
 expr_clean = (
     expr_clean.sort_values("_mean_expr", ascending=False)
     .drop_duplicates(subset=["Hugo_Symbol"], keep="first")
