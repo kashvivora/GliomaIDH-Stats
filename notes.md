@@ -1,7 +1,7 @@
 ﻿# GliomaIDH-Stats — Research & Pipeline Notes
 
 ## Phase 1: Key Concepts & Brat et al. (2015) Summary
-- - Kept in a separate Word file
+- Kept in a separate Word file
 
 ## Phase 2: Raw Data Inspection & Cohort Counts
 - **Survival columns & age column:** `OS_MONTHS`, `OS_STATUS`, and `AGE` in `data_clinical_patient.txt` (513 patients with non-missing survival and age; 1 missing `OS_MONTHS`/`OS_STATUS`, 1 missing `AGE`)
@@ -58,8 +58,21 @@
 - **Grade plot axes:** the "10 Mutant at risk" rule was applied per grade: G2 runs 0 to 120 months, G3 runs 0 to 72 months. The two plots are not on the same scale.
 - **Figures:** `figures/km_grade_G2.png`, `figures/km_grade_G3.png`
 
-### Age split (not done yet)
-- **Rule, written before drawing it:** split at the median age of the survival cohort. Younger = below the median, Older = at or above it. The script will print the exact median.
+### Age split (unadjusted for grade)
+- **Rule (written before drawing it):** split at the median age of the survival cohort (41.0 years). Younger = below 41.0, Older = 41.0 and above. No patient has missing age in this cohort.
+- **Patients / deaths:** Younger Mutant 230 / 39, Younger Wildtype 24 / 7, Older Mutant 184 / 34, Older Wildtype 74 / 45.
+- **Older group (Dec 18):** log-rank statistic 83.33, p = 6.94e-20. Median survival: Mutant 78.2 months (past the plot end at 72 months, so rough), Wildtype 19.5 months. 5-year survival: Mutant 65.6% (20 at risk). The Wildtype 5-year number (6.5%) rests on 1 patient and is not quoted.
+- **Younger group (Dec 18):** log-rank statistic 2.37, p = 0.124. 5-year survival: Mutant 77.4% (42 at risk). Wildtype has only 24 patients and 7 deaths, with 3 at risk at 60 months, so its 5-year number (53.2%) and median (133.7 months, one patient) are not quoted. The confidence bands overlap heavily, so this means too little data to tell, not no effect.
+- **Figures:** `figures/km_age_younger.png` (0 to 120 months), `figures/km_age_older.png` (0 to 72 months). The two plots are not on the same x-axis scale.
+- **Caution:** subgroup p-values are descriptive and are not corrected for multiple testing.
+- **Age vs grade check (Dec 18):** Wildtype Older: 12 G2 / 62 G3. Wildtype Younger: 12 G2 / 12 G3. Mutant Older: 93 / 91. Mutant Younger: 131 / 98 (1 missing grade). Age and grade are related (older Wildtype is mostly G3) but are not the same split. The equal Wildtype sizes and death counts in the age and grade splits (24 / 7 and 74 / 45) are different patients.
+### Cox model (IDH, age, and grade together)
+- **Model (Dec 18):** 511 patients (the 1 patient with no grade is left out) and 125 deaths. Factors: IDH-Wildtype (vs Mutant), age per 10 years, grade 3 (vs grade 2).
+- **Hazard ratios (95% range):** IDH-Wildtype 3.46 (2.34 to 5.11), age per 10 years 1.56 (1.34 to 1.81), grade 3 2.45 (1.64 to 3.65). All p < 0.0001 (the printed table rounds this to 0.0; exact values are in `data/processed/cox_summary.csv`). Concordance 0.823.
+- - **Reading:** after age and grade are taken into account, IDH-Wildtype patients have about 3.5 times the risk of death compared with IDH-Mutant patients, on average over follow-up. The effect is not constant over time (see the assumption check and the time windows below). This is an association, not a cause.
+- **Assumption check:** failed for IDH (p = 0.0001) and borderline for age (p = 0.0491). Grade was not flagged. The IDH effect is not constant over time (the Wildtype curve falls fastest in the first 30 months, read from the plot), so 3.46 is an average over follow-up. Do not quote it without this caution.
+- **Time windows (Dec 18, exploratory):** cut at 24 months, chosen after looking at the Kaplan-Meier plots. Adjusted for age and grade. Early (0 to 24 months): 511 patients, 56 deaths, IDH-Wildtype hazard ratio 5.57 (95% range 3.01 to 10.31), p = 4.4e-08. Late (after 24 months): 240 patients, 69 deaths, only 25 Wildtype patients, hazard ratio 1.81 (95% range 0.96 to 3.41), p = 0.068.
+- **Reading:** the IDH effect is much larger in the first 2 years than later, which fits the failed assumption check. The late result is not significant but its range is wide, so it does not show that the effect vanishes. The late group only includes patients who survived 24 months, which may make the effect look smaller. In the README, report the overall 3.46 as an average over time, with this window result beside it.
 
 ## Decisions & Rules Log
 
