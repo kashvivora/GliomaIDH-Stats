@@ -1,4 +1,5 @@
 from pathlib import Path
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from lifelines import KaplanMeierFitter
@@ -10,126 +11,102 @@ data_dir = Path("data/processed")
 fig_dir = Path("figures")
 fig_dir.mkdir(parents=True, exist_ok=True)
 
-# Load cleaned cohort clinical data (513 rows: 415 IDH-Mutant, 98 IDH-Wildtype)
+# ---------- Load the cleaned cohort ----------
 cohort = pd.read_csv(data_dir / "cohort_clinical_clean.csv")
 
-# Explicitly drop rows missing survival time or event status (drops 1 row: TCGA-R8-A6YH-01 -> 512 rows)
-surv_df = cohort.dropna(subset=["OS_MONTHS_NUM", "OS_EVENT"]).copy()
+# Drop ONLY patients with no survival time or no survival status
+has_survival = cohort["OS_MONTHS_NUM"].notna() & cohort["OS_EVENT"].notna()
+dropped = cohort[~has_survival]
+surv_df = cohort[has_survival].copy()
 surv_df["OS_EVENT"] = surv_df["OS_EVENT"].astype(int)
 
 print("Total cleaned cohort rows:", len(cohort))
-print("Survival analysis cohort rows (after explicit dropna):", len(surv_df))
-print(surv_df.groupby("IDH_STATUS")[["OS_MONTHS_NUM", "OS_EVENT"]].agg(
-    n=("OS_MONTHS_NUM", "count"),
-    events=("OS_EVENT", "sum"),
-# Count how many rows in each group are censored (OS_EVENT == 0)
-    censored=("OS_EVENT", lambda s: int((s == 0).sum())),
-))
+print("Dropped (no survival data):", dropped["SAMPLE_ID"].tolist())
+print("Survival analysis rows:", len(surv_df))
 
-# Split survival cohort into the two IDH groups
+# ---------- Split into the two groups ----------
 mut_df = surv_df[surv_df["IDH_STATUS"] == "IDH-Mutant"]
 wt_df = surv_df[surv_df["IDH_STATUS"] == "IDH-Wildtype"]
 
+print("\n=== Events and censoring ===")
+for name, g in [("IDH-Mutant", mut_df), ("IDH-Wildtype", wt_df)]:
+    deaths = int((g["OS_EVENT"] == 1).sum())
+    censored = int((g["OS_EVENT"] == 0).sum())
+    print(f"{name:13}| n={len(g)} | deaths={deaths} | censored={censored}")
+
+# ---------- Checks: zero-month patients and follow-up range ----------
+print("\n=== Patients with 0 months of follow-up ===")
+print(surv_df[surv_df["OS_MONTHS_NUM"] == 0][["SAMPLE_ID", "IDH_STATUS", "OS_EVENT"]])
+
+print("\n=== Follow-up range (months) ===")
+print(surv_df.groupby("IDH_STATUS")["OS_MONTHS_NUM"].agg(["min", "max"]))
+
+# ---------- Patients still at risk (used to choose the x-axis limit) ----------
 print("\n=== Patients still at risk ===")
 for t in range(0, 217, 12):
     n_mut = int((mut_df["OS_MONTHS_NUM"] >= t).sum())
     n_wt = int((wt_df["OS_MONTHS_NUM"] >= t).sum())
     print(f"{t:>4} mo | Mutant: {n_mut:>3} | Wildtype: {n_wt:>3}")
 
-
-# Fit Kaplan-Meier survival curves for each group
+# ---------- Kaplan-Meier fits (one per group) ----------
 km_mut = KaplanMeierFitter()
+km_mut.fit(mut_df["OS_MONTHS_NUM"], event_observed=mut_df["OS_EVENT"],
+           label=f"IDH-Mutant (n={len(mut_df)})")
+
 km_wt = KaplanMeierFitter()
+km_wt.fit(wt_df["OS_MONTHS_NUM"], event_observed=wt_df["OS_EVENT"],
+          label=f"IDH-Wildtype (n={len(wt_df)})")
 
-km_mut.fit(
-    durations=mut_df["OS_MONTHS_NUM"],
-    event_observed=mut_df["OS_EVENT"],
-    label="IDH-Mutant",
-)
-km_wt.fit(
-    durations=wt_df["OS_MONTHS_NUM"],
-    event_observed=wt_df["OS_EVENT"],
-    label="IDH-Wildtype",
-)
+# ---------- Results ----------
+def median_text(km):
+    m = km.median_survival_time_
+    return "not reached" if np.isinf(m) else f"{m:.1f} months"
 
-# 5-year (60-month) survival probability estimates
-surv_60_mut = float(km_mut.predict(60))
-surv_60_wt = float(km_wt.predict(60))
-
-# Log-rank test comparing overall survival between IDH-Mutant and IDH-Wildtype
 lr = logrank_test(
-    durations_A=mut_df["OS_MONTHS_NUM"],
-    durations_B=wt_df["OS_MONTHS_NUM"],
+    mut_df["OS_MONTHS_NUM"], wt_df["OS_MONTHS_NUM"],
     event_observed_A=mut_df["OS_EVENT"],
     event_observed_B=wt_df["OS_EVENT"],
 )
 
-print("\n=== Kaplan-Meier & Log-Rank Results ===")
-print(
-    f"IDH-Mutant  | Median survival: {km_mut.median_survival_time_:.2f} mo "
-    f"| 60-mo (5-yr) survival: {surv_60_mut:.3f} ({surv_60_mut * 100:.1f}%)"
-)
-print(
-    f"IDH-Wildtype| Median survival: {km_wt.median_survival_time_:.2f} mo "
-    f"| 60-mo (5-yr) survival: {surv_60_wt:.3f} ({surv_60_wt * 100:.1f}%)"
-)
-print(
-    f"Log-rank test | test statistic: {lr.test_statistic:.4f} "
-    f"| p-value: {lr.p_value:.4e}"
-)
+print("\n=== Kaplan-Meier and log-rank results (unadjusted) ===")
+for name, km, g in [("IDH-Mutant", km_mut, mut_df), ("IDH-Wildtype", km_wt, wt_df)]:
+    s60 = float(km.predict(60))
+    at_risk_60 = int((g["OS_MONTHS_NUM"] >= 60).sum())
+    print(f"{name:13}| median survival: {median_text(km)} "
+          f"| 5-year survival: {s60 * 100:.1f}% | patients still at risk at 60 mo: {at_risk_60}")
+print(f"Log-rank test | statistic: {lr.test_statistic:.2f} | p-value: {lr.p_value:.2e}")
+print("Caution: Wildtype has few patients at risk after about 36 months, so its 5-year number is uncertain.")
 
-# ---------- Kaplan-Meier curves plot ----------
-kmf_mut = KaplanMeierFitter()
-kmf_mut.fit(
-    mut_df["OS_MONTHS_NUM"],
-    event_observed=mut_df["OS_EVENT"],
-    label=f"IDH-Mutant (n={len(mut_df)})",
-)
+# ---------- Plot ----------
+xmax = 132   # last 12-month mark where the larger group (Mutant) still has 10 or more at risk
 
-kmf_wt = KaplanMeierFitter()
-kmf_wt.fit(
-    wt_df["OS_MONTHS_NUM"],
-    event_observed=wt_df["OS_EVENT"],
-    label=f"IDH-Wildtype (n={len(wt_df)})",
-)
+if lr.p_value < 0.0001:
+    p_text = "Log-rank p < 0.0001"
+else:
+    p_text = f"Log-rank p = {lr.p_value:.4f}"
 
-p_text = (
-    "Log-rank p < 0.0001"
-    if lr.p_value < 0.0001
-    else f"Log-rank p = {round(lr.p_value, 4)}"
-)
+fig, ax = plt.subplots(figsize=(8, 6))
 
-for xmax in [150, 220]:
-    fig, ax = plt.subplots(figsize=(8, 6))
+km_mut.plot_survival_function(ax=ax, ci_show=False, show_censors=True,
+                              censor_styles={"marker": "+", "ms": 6})
+km_wt.plot_survival_function(ax=ax, ci_show=False, show_censors=True,
+                             censor_styles={"marker": "+", "ms": 6})
 
-    kmf_mut.plot_survival_function(
-        ax=ax,
-        ci_show=False,
-        show_censors=True,
-        censor_styles={"marker": "+", "ms": 6},
-    )
-    kmf_wt.plot_survival_function(
-        ax=ax,
-        ci_show=False,
-        show_censors=True,
-        censor_styles={"marker": "+", "ms": 6},
-    )
+ax.set_xlim(0, xmax)
+ax.set_xticks(list(range(0, xmax + 1, 24)) + [xmax])
+ax.set_ylim(0.0, 1.05)
+ax.axvline(60, color="gray", linestyle="--", linewidth=1, label="60 mo (5 yr)")
+ax.set_title("Overall survival by IDH status (TCGA LGG)")
+ax.set_xlabel("Time (months)")
+ax.set_ylabel("Survival probability")
+ax.legend(loc="lower left")
+ax.text(0.97, 0.95, p_text, transform=ax.transAxes, ha="right", va="top")
 
-    ax.set_xlim(0, xmax)
-    ax.set_xticks(range(0, xmax + 1, 24))
-    ax.set_ylim(0.0, 1.05)
-    ax.axvline(60, color="gray", linestyle="--", linewidth=1, label="60 mo (5 yr)")
-    ax.set_title(f"Overall survival by IDH status (TCGA LGG, 0-{xmax} mo)")
-    ax.set_xlabel("Time (months)")
-    ax.set_ylabel("Survival probability")
-    ax.legend(loc="lower left")
-    ax.text(0.97, 0.95, p_text, transform=ax.transAxes, ha="right", va="top")
+add_at_risk_counts(km_mut, km_wt, ax=ax)
 
-    add_at_risk_counts(kmf_mut, kmf_wt, ax=ax)
+plt.tight_layout()
+plt.savefig(fig_dir / "km_overall.png", dpi=300)
+plt.show()
+plt.close(fig)
 
-    plt.tight_layout()
-    #plt.savefig(fig_dir / f"km_test_{xmax}.png", dpi=300)
-    plt.show()
-    plt.close(fig)
-
-print("Saved km_test_150.png and km_test_220.png")
+print("Saved figures/km_overall.png")

@@ -32,7 +32,7 @@
 
 ## Phase 4: Survival Analysis (`src/02_survival.py`)
 
-- **Patients used:** 512 with survival data (414 IDH-Mutant, 98 IDH-Wildtype). 1 IDH-Mutant patient has no survival data and is left out of the survival analysis only.
+- **Patients used:** 512 with survival data (414 IDH-Mutant, 98 IDH-Wildtype). 1 IDH-Mutant patient (`TCGA-R8-A6YH-01`) has no survival data and is left out of the survival analysis only.
 - **Events:** 125 deaths (73 Mutant, 52 Wildtype) and 387 censored (341 Mutant, 46 Wildtype). Living patients are kept as censored.
 - **Patients at 0 months:** 3 IDH-Mutant patients (`TCGA-P5-A5ET-01`, `TCGA-P5-A5EU-01`, `TCGA-TQ-A7RS-01`) have follow-up of 0 months and are censored (`OS_EVENT = 0`). They stay in the analysis as valid censored cases and do not create a drop in the curve.
 - **Follow-up range:** IDH-Mutant 0.00 to 182.33 months, IDH-Wildtype 0.10 to 211.16 months.
@@ -40,6 +40,11 @@
 - **At-risk table:** Mutant 414 at 0 mo, 62 at 60 mo, 10 at 132 mo. Wildtype 98 at 0 mo, 11 at 36 mo, 8 at 48 mo, 4 at 60 mo.
 - **X-axis limit:** 0 to 132 months. I drew 150 and 220 first, then chose 132 by a rule: the last 12-month mark where the larger group (Mutant) still has at least 10 patients at risk.
 - **Caution:** Wildtype has fewer than 10 patients at risk after 36 months, so its curve after that, and its 5-year survival (4 at risk), are very uncertain.
+- **Log-rank test (unadjusted, Dec 17):** statistic 108.84, p = 1.76e-25.
+- **Median survival (unadjusted):** Mutant 95.6 months (only 21 at risk at 96 months, so rough), Wildtype 23.7 months.
+- **5-year survival (unadjusted):** Mutant 72.4% (62 at risk at 60 months), Wildtype 18.1% (only 4 at risk at 60 months, very uncertain).
+- **Figure:** `figures/km_overall.png`. X-axis 0 to 132 months, ticks every 24 months plus 132, number-at-risk table under the plot.
+- **Reading:** this is an unadjusted comparison. IDH-Mutant survival is higher. The grade and age split and the Cox model are still needed, because the groups differ in age and grade.
 
 ## Decisions & Rules Log
 
