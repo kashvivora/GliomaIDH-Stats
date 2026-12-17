@@ -31,20 +31,35 @@
 - **Repeated samples or patients:** none. Each patient has one sample (514 samples, 514 patients in the sample file). The script printed no "PROBLEM" lines.
 
 ## Phase 4: Survival Analysis (`src/02_survival.py`)
-
 - **Patients used:** 512 with survival data (414 IDH-Mutant, 98 IDH-Wildtype). 1 IDH-Mutant patient (`TCGA-R8-A6YH-01`) has no survival data and is left out of the survival analysis only.
 - **Events:** 125 deaths (73 Mutant, 52 Wildtype) and 387 censored (341 Mutant, 46 Wildtype). Living patients are kept as censored.
 - **Patients at 0 months:** 3 IDH-Mutant patients (`TCGA-P5-A5ET-01`, `TCGA-P5-A5EU-01`, `TCGA-TQ-A7RS-01`) have follow-up of 0 months and are censored (`OS_EVENT = 0`). They stay in the analysis as valid censored cases and do not create a drop in the curve.
 - **Follow-up range:** IDH-Mutant 0.00 to 182.33 months, IDH-Wildtype 0.10 to 211.16 months.
 - **Groups differ in age and grade:** median age 39.0 (Mutant) vs 55.5 (Wildtype). Grade 3: 189 of 415 (Mutant) vs 74 of 98 (Wildtype). So the grade and age split and the Cox model are needed. The first Kaplan-Meier curve is unadjusted.
+
+### Overall (unadjusted)
 - **At-risk table:** Mutant 414 at 0 mo, 62 at 60 mo, 10 at 132 mo. Wildtype 98 at 0 mo, 11 at 36 mo, 8 at 48 mo, 4 at 60 mo.
 - **X-axis limit:** 0 to 132 months. I drew 150 and 220 first, then chose 132 by a rule: the last 12-month mark where the larger group (Mutant) still has at least 10 patients at risk.
 - **Caution:** Wildtype has fewer than 10 patients at risk after 36 months, so its curve after that, and its 5-year survival (4 at risk), are very uncertain.
-- **Log-rank test (unadjusted, Dec 17):** statistic 108.84, p = 1.76e-25.
-- **Median survival (unadjusted):** Mutant 95.6 months (only 21 at risk at 96 months, so rough), Wildtype 23.7 months.
-- **5-year survival (unadjusted):** Mutant 72.4% (62 at risk at 60 months), Wildtype 18.1% (only 4 at risk at 60 months, very uncertain).
+- **Log-rank test (Dec 17):** statistic 108.84, p = 1.76e-25.
+- **Median survival:** Mutant 95.6 months (only 21 at risk at 96 months, so rough), Wildtype 23.7 months.
+- **5-year survival:** Mutant 72.4% (62 at risk at 60 months), Wildtype 18.1% (only 4 at risk at 60 months, very uncertain).
 - **Figure:** `figures/km_overall.png`. X-axis 0 to 132 months, ticks every 24 months plus 132, number-at-risk table under the plot.
 - **Reading:** this is an unadjusted comparison. IDH-Mutant survival is higher. The grade and age split and the Cox model are still needed, because the groups differ in age and grade.
+
+### Grade split (unadjusted for age)
+- **Patients / deaths:** G2 Mutant 224 / 30, G2 Wildtype 24 / 7, G3 Mutant 189 / 43, G3 Wildtype 74 / 45. 1 patient (Mutant, censored) has no grade and is left out of this split only.
+- **Reading:** in both grades the Mutant curve stays above the Wildtype curve, so grade alone does not explain the overall gap.
+- **Grade 2 results (Dec 17):** log-rank statistic 13.21, p = 2.79e-04. 5-year survival: Mutant 83.6% (40 at risk at 60 mo), Wildtype 58.7% (only 2 at risk). The printed medians (Mutant 130.8, Wildtype 117.4 months) are not reliable and are not quoted: the Wildtype median comes from a single patient, and the Mutant median is past the plot end where fewer than 10 are at risk.
+- **Grade 2 caution:** Wildtype has only 24 patients and 7 deaths (5 in the first 24 months), and the confidence bands overlap after about 50 months. The drop to zero at about 117 months is a single patient. A weak result here means too little data, not no effect.
+- **Grade 3 results (Dec 17):** log-rank statistic 63.22, p = 1.85e-15. Median survival: Mutant 75.0 months (past the plot end at 72 months, with few at risk, so rough), Wildtype 20.0 months. 5-year survival: Mutant 58.9% (22 at risk), Wildtype 8.2% (only 2 at risk, very uncertain).
+- **Grade 3 is the clearest comparison:** 74 Wildtype with 45 deaths and 189 Mutant with 43 deaths. The confidence bands separate after about the first year (read from the plot).
+- **Grade matters on its own:** within Mutant, 5-year survival is 83.6% (G2) vs 58.9% (G3). So grade has to be taken into account in the Cox model.
+- **Grade plot axes:** the "10 Mutant at risk" rule was applied per grade: G2 runs 0 to 120 months, G3 runs 0 to 72 months. The two plots are not on the same scale.
+- **Figures:** `figures/km_grade_G2.png`, `figures/km_grade_G3.png`
+
+### Age split (not done yet)
+- **Rule, written before drawing it:** split at the median age of the survival cohort. Younger = below the median, Older = at or above it. The script will print the exact median.
 
 ## Decisions & Rules Log
 
@@ -55,6 +70,9 @@
 - **IDH label:** IDH1 R132 or IDH2 R172 counts as mutant. Hotspot is checked first. A sample that is not sequenced is never called wildtype.
 - **Survival:** `OS_STATUS` becomes 0 (living, censored) and 1 (deceased). Living patients stay in.
 - **Names used in every script:** `IDH-Mutant`, `IDH-Wildtype`, `IDH_STATUS`, `OS_EVENT`, `OS_MONTHS_NUM`, `AGE_NUM`, `GRADE`.
-- **Survival plot:** X-axis ticks every 24 months, with 60 months (5 years) marked. A "number at risk" row goes under the plot, because the right end of the curve has few patients.
-- **Missing survival:** The 1 patient with no survival data is dropped with `dropna` in the script, not left to the model.
-- **Median observed time:** The median of all observed times (deaths and censored) is not the median survival. Report median survival from the Kaplan-Meier curve instead.
+- **Survival plot:** x-axis ticks every 24 months, with 60 months (5 years) marked and a number-at-risk table under the plot. Only patients with survival data are used (the one patient without it is dropped in the script with `dropna`, not left to the model).
+- **X-axis limit rule:** stop at the last 12-month mark where the larger group (Mutant) still has at least 10 patients at risk. Applied to the overall plot (132 months) and to each grade plot (G2 120 months, G3 72 months).
+- **When to trust a survival number:** quote a median or 5-year survival without a caution only if at least 10 patients are at risk at that time. Otherwise write the at-risk count next to it and mark it uncertain, or do not quote it.
+- **Median survival:** take it from the Kaplan-Meier curve, not from the median of all observed times, which mixes deaths and censored patients.
+- **Grade plots:** show 95% confidence bands, so the uncertainty in small groups is visible.
+- **Unadjusted vs adjusted:** Kaplan-Meier curves and log-rank tests do not account for other factors. Only the Cox model (IDH, age, and grade together) gives an adjusted result.

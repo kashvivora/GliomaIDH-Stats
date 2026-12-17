@@ -110,3 +110,73 @@ plt.show()
 plt.close(fig)
 
 print("Saved figures/km_overall.png")
+
+# ---------- Grade split: patients and deaths in each group ----------
+print("\n=== Grade split: patients and deaths ===")
+for grade in ["G2", "G3"]:
+    for name in ["IDH-Mutant", "IDH-Wildtype"]:
+        g = surv_df[(surv_df["GRADE"] == grade) & (surv_df["IDH_STATUS"] == name)]
+        deaths = int((g["OS_EVENT"] == 1).sum())
+        print(f"{grade} | {name:13} | n={len(g):>3} | deaths={deaths:>3} | censored={len(g) - deaths:>3}")
+
+print("Patients with missing grade:", int(surv_df["GRADE"].isna().sum()))
+
+# ---------- Grade split: Kaplan-Meier plots ----------
+def km_by_grade(grade):
+    gdf = surv_df[surv_df["GRADE"] == grade]
+    g_mut = gdf[gdf["IDH_STATUS"] == "IDH-Mutant"]
+    g_wt = gdf[gdf["IDH_STATUS"] == "IDH-Wildtype"]
+
+    # Same rule as before: last 12-month mark where Mutant has 10 or more at risk
+    g_xmax = 0
+    for t in range(0, 217, 12):
+        if int((g_mut["OS_MONTHS_NUM"] >= t).sum()) >= 10:
+            g_xmax = t
+
+    km_m = KaplanMeierFitter()
+    km_m.fit(g_mut["OS_MONTHS_NUM"], event_observed=g_mut["OS_EVENT"],
+             label=f"IDH-Mutant (n={len(g_mut)})")
+    km_w = KaplanMeierFitter()
+    km_w.fit(g_wt["OS_MONTHS_NUM"], event_observed=g_wt["OS_EVENT"],
+             label=f"IDH-Wildtype (n={len(g_wt)})")
+
+    lr_g = logrank_test(
+        g_mut["OS_MONTHS_NUM"], g_wt["OS_MONTHS_NUM"],
+        event_observed_A=g_mut["OS_EVENT"], event_observed_B=g_wt["OS_EVENT"],
+    )
+    if lr_g.p_value < 0.0001:
+        p_txt = "Log-rank p < 0.0001"
+    else:
+        p_txt = f"Log-rank p = {lr_g.p_value:.4f}"
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    km_m.plot_survival_function(ax=ax, ci_show=True, show_censors=True,
+                                censor_styles={"marker": "+", "ms": 6})
+    km_w.plot_survival_function(ax=ax, ci_show=True, show_censors=True,
+                                censor_styles={"marker": "+", "ms": 6})
+    ax.set_xlim(0, g_xmax)
+    ax.set_xticks(sorted(set(list(range(0, g_xmax + 1, 24)) + [g_xmax])))
+    ax.set_ylim(0.0, 1.05)
+    ax.set_title(f"Overall survival by IDH status, grade {grade[1]} (TCGA LGG)")
+    ax.set_xlabel("Time (months)")
+    ax.set_ylabel("Survival probability")
+    ax.legend(loc="lower left")
+    ax.text(0.97, 0.95, p_txt, transform=ax.transAxes, ha="right", va="top")
+    add_at_risk_counts(km_m, km_w, ax=ax)
+    plt.tight_layout()
+    plt.savefig(fig_dir / f"km_grade_{grade}.png", dpi=300)
+    plt.close(fig)
+
+    print(f"\n--- Grade {grade[1]} ---")
+    print(f"Plot x-axis: 0 to {g_xmax} months")
+    for name, km, g in [("IDH-Mutant", km_m, g_mut), ("IDH-Wildtype", km_w, g_wt)]:
+        at_risk_60 = int((g["OS_MONTHS_NUM"] >= 60).sum())
+        print(f"{name:13}| median survival: {median_text(km)} "
+              f"| 5-year survival: {float(km.predict(60)) * 100:.1f}% "
+              f"| still at risk at 60 mo: {at_risk_60}")
+    print(f"Log-rank test | statistic: {lr_g.test_statistic:.2f} | p-value: {lr_g.p_value:.2e}")
+    print(f"Saved figures/km_grade_{grade}.png")
+
+
+km_by_grade("G2")
+km_by_grade("G3")
