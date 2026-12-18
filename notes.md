@@ -66,6 +66,7 @@
 - **Figures:** `figures/km_age_younger.png` and `figures/km_age_older.png`, both 0 to 72 months.
 - **Caution:** subgroup p-values are descriptive and are not corrected for multiple testing.
 - **Age vs grade check (Dec 18):** Wildtype Older: 12 G2 / 62 G3. Wildtype Younger: 12 G2 / 12 G3. Mutant Older: 93 / 91. Mutant Younger: 131 / 98 (1 missing grade). Age and grade are related (older Wildtype is mostly G3) but are not the same split. The equal Wildtype sizes and death counts in the age and grade splits (24 / 7 and 74 / 45) are different patients.
+
 ### Cox model (IDH, age, and grade together)
 - **Model (Dec 18):** 511 patients (the 1 patient with no grade is left out) and 125 deaths. Factors: IDH-Wildtype (vs Mutant), age per 10 years, grade 3 (vs grade 2).
 - **Hazard ratios (95% range):** IDH-Wildtype 3.46 (2.34 to 5.11), age per 10 years 1.56 (1.34 to 1.81), grade 3 2.45 (1.64 to 3.65). All p < 0.0001 (the printed table rounds this to 0.0; exact values are in `data/processed/cox_summary.csv`). Concordance 0.823.
@@ -75,8 +76,31 @@
 - **Reading:** the IDH effect is much larger in the first 2 years than later, which fits the failed assumption check. The late result is not significant but its range is wide, so it does not show that the effect vanishes. The late group only includes patients who survived 24 months, which may make the effect look smaller. In the README, report the overall 3.46 as an average over time, with this window result beside it.
 - **Check against cBioPortal (Dec 18):** the cBioPortal overall survival curve (all patients mixed) sits between my Mutant and Wildtype curves and nearer the Mutant one. By eye it crosses 50% at roughly 70 to 80 months, and it ends at about 210 months, which matches my longest follow-up (211.16 months). Mixing my two groups by size gives about 62% at 60 months, and the cBioPortal curve looks to be around 60 to 65% there. This is a rough visual check only.
 
-## Decisions & Rules Log
+## Phase 5: Differential Expression (`src/03_diff_expr.py`)
+### Rules (written before running anything)
+- **Input:** `data/processed/expression_clean.csv.gz` (20,511 genes by 513 samples) and `cohort_clinical_clean.csv`. All 513 samples are used (415 IDH-Mutant, 98 IDH-Wildtype). Survival data is not needed here, so the patient with missing survival stays in.
+- **Low-expression filter:** keep a gene only if its mean raw expression across all 513 samples is at least 1.
+- **Transform:** log2(value + 1) on the raw values.
+- **Log2 fold change:** mean of log2 expression in IDH-Mutant minus mean in IDH-Wildtype. Positive means higher in IDH-Mutant.
+- **Test:** Mann-Whitney U (two-sided) for each gene, then Benjamini-Hochberg FDR across all genes that pass the filter.
+- **Significant gene:** FDR below 0.05 and absolute log2 fold change of at least 1. These are common cutoffs, chosen before looking at the results.
+- **Known limit:** the groups differ a lot in age and grade (see Phase 3), and this analysis is not adjusted for either. Some of the genes may reflect age, grade, or the mix of cells in the tumour, not IDH itself. This goes in the README limitations.
 
+### Results so far
+- **Input check (Dec 18):** expression matrix 20,511 genes by 513 samples, all 415 IDH-Mutant and 98 IDH-Wildtype samples found, no missing values, smallest value 0.0.
+- **Low-expression filter:** 2,959 genes removed (mean raw expression below 1), 17,552 kept. The notebook count of 2,960 was made on the raw table before repeated gene names were handled, so the 1-gene difference is probably from that (not checked).
+- **Log2 fold change (Dec 18):** 17,552 genes. 8,142 are higher in IDH-Mutant (log2_fc > 0) and 9,410 are higher in IDH-Wildtype (log2_fc < 0). 2,249 genes have |log2_fc| >= 1. These are effect sizes only, not yet tested.
+- **Largest fold changes, higher in Mutant:** PRLHR 4.42, KLRC2 4.16, HMX1 3.76, FERMT1 3.56, SFRP2 3.49.
+- **Largest fold changes, higher in Wildtype:** CHI3L1 -5.67, AQP5 -5.01, MOXD1 -4.83, POSTN -4.69, MEOX2 -4.46.
+- **Differential expression (Dec 18):** 17,552 genes tested (Mann-Whitney U, two-sided, then Benjamini-Hochberg FDR). 13,007 genes have raw p < 0.05 and 12,716 have FDR < 0.05. So FDR alone selects most genes (72%), and the fold change cutoff is what narrows the list.
+- **Significant genes (FDR < 0.05 and |log2_fc| >= 1):** 2,248 in total. 712 are higher in IDH-Mutant and 1,536 are higher in IDH-Wildtype.
+- **Top 10 by p-value:** AQP5, FKBP9, TOM1L1, EMP3, KIAA0495, C6orf15, RAB34, FBXO17, MIR9-3HG, BMP2 (p from 1.9e-48 to 2.0e-45). AQP5 is also in the top 5 by fold change (-5.01). The ranking by p-value is not a ranking by effect size.
+- **Caution:** not adjusted for age, grade, or tumour cell mix. Many genes change together, so the significant genes are not independent findings.
+- **Output file:** `data/processed/diff_expr_results.csv` (gene, mean log2 in each group, log2_fc, p_value, fdr_q_value, significant).
+- **To do (validation):** compare my top genes and the direction of the survival gap with Brat 2015 and Ceccarelli 2016, and write down what matches and what doesn't. Not done yet.
+
+
+## Decisions & Rules Log
 - **Non-hotspot `p.V217delinsEGM` sample:** Exclude this sample from the main hotspot-mutant vs. wildtype comparison and note it in limitations so non-canonical IDH2 variants do not blur the core R132/R172 grouping.
 - **Duplicate `Hugo_Symbol` rows in expression:** After dropping missing `Hugo_Symbol` rows first, keep the single row with the highest mean expression across samples for any repeated gene symbol.
 - **Missing clinical values:** Do not drop a patient from every analysis just because one field is missing; only require the columns needed for that specific test (for example, keep patients with missing `GRADE` in overall survival).
