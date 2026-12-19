@@ -94,3 +94,96 @@ print("\nTop 10 genes by p-value:")
 print(top)
 
 print("\nSaved data/processed/diff_expr_results.csv")
+
+# ---------- Volcano plot ----------
+import matplotlib.pyplot as plt
+
+fig_dir = Path("figures")
+fig_dir.mkdir(parents=True, exist_ok=True)
+
+plot_df = results.copy()
+plot_df["neg_log10_fdr"] = -np.log10(plot_df["fdr_q_value"])
+
+up_mut = plot_df[plot_df["significant"] & (plot_df["log2_fc"] > 0)]
+up_wt = plot_df[plot_df["significant"] & (plot_df["log2_fc"] < 0)]
+not_sig = plot_df[~plot_df["significant"]]
+
+fig, ax = plt.subplots(figsize=(9, 7))
+ax.scatter(not_sig["log2_fc"], not_sig["neg_log10_fdr"], s=6, color="lightgray",
+           label=f"Did not pass both cutoffs ({len(not_sig):,})")
+ax.scatter(up_wt["log2_fc"], up_wt["neg_log10_fdr"], s=8, color="tab:orange",
+           label=f"Higher in IDH-Wildtype ({len(up_wt):,})")
+ax.scatter(up_mut["log2_fc"], up_mut["neg_log10_fdr"], s=8, color="tab:blue",
+           label=f"Higher in IDH-Mutant ({len(up_mut):,})")
+
+# Cutoff lines (the same cutoffs as the rule in notes.md)
+ax.axhline(-np.log10(0.05), color="gray", linestyle="--", linewidth=0.8)
+ax.axvline(1, color="gray", linestyle="--", linewidth=0.8)
+ax.axvline(-1, color="gray", linestyle="--", linewidth=0.8)
+
+# Labels: the 5 most significant genes (smallest p-value) in each direction.
+# Offsets are staggered (up and sideways) so the labels do not touch.
+
+# Pick the 5 most significant genes in each direction (smallest p-value first)
+top_mutant = up_mut.sort_values("p_value").head(5)
+top_wildtype = up_wt.sort_values("p_value").head(5)
+
+# How far each label sits from its dot, in points.
+# We alternate two sideways distances (20 and 50) so neighbouring labels do not touch.
+side_distances = [20, 50, 20, 50, 20]
+height_step = 26   # each next label sits 26 points higher than the one before
+
+# Labels for genes higher in IDH-Mutant (the labels go to the right)
+step = 0
+for gene in top_mutant.index:
+    x = top_mutant.loc[gene, "log2_fc"]
+    y = top_mutant.loc[gene, "neg_log10_fdr"]
+    ax.annotate(gene, (x, y),
+                xytext=(side_distances[step], 14 + height_step * step),
+                textcoords="offset points", fontsize=8,
+                arrowprops=dict(arrowstyle="-", color="gray", linewidth=0.5))
+    step = step + 1
+
+# Labels for genes higher in IDH-Wildtype (the labels go to the left)
+step = 0
+for gene in top_wildtype.index:
+    x = top_wildtype.loc[gene, "log2_fc"]
+    y = top_wildtype.loc[gene, "neg_log10_fdr"]
+    ax.annotate(gene, (x, y),
+                xytext=(-side_distances[step], 14 + height_step * step),
+                textcoords="offset points", fontsize=8, ha="right",
+                arrowprops=dict(arrowstyle="-", color="gray", linewidth=0.5))
+    step = step + 1
+
+ax.set_ylim(top=ax.get_ylim()[1] * 1.4)
+ax.set_xlabel("log2 fold change (IDH-Mutant minus IDH-Wildtype)")
+ax.set_ylabel("-log10 FDR q-value")
+ax.set_title("Differential expression: IDH-Mutant vs IDH-Wildtype (TCGA LGG)")
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=3, fontsize=10, markerscale=2.5, frameon=False)
+plt.tight_layout()
+plt.savefig(fig_dir / "volcano.png", dpi=300, bbox_inches="tight")
+plt.close(fig)
+
+print("\nSaved figures/volcano.png")
+print("Labelled genes (up in Mutant):", up_mut.sort_values("p_value").head(5).index.tolist())
+print("Labelled genes (up in Wildtype):", up_wt.sort_values("p_value").head(5).index.tolist())
+
+# ---------- P-value histogram (sanity check) ----------
+fig, ax = plt.subplots(figsize=(7, 5))
+counts_h, edges_h, bars = ax.hist(results["p_value"], bins=20, range=(0, 1),
+                                  color="lightsteelblue", edgecolor="white")
+bars[0].set_facecolor("tab:blue")
+ax.set_xlabel("Raw p-value (Mann-Whitney U)")
+ax.set_ylabel("Number of genes")
+ax.set_title("Distribution of raw p-values (17,552 genes)")
+plt.tight_layout()
+plt.savefig(fig_dir / "p_value_histogram.png", dpi=300)
+plt.close(fig)
+
+# Count the genes in each of the 20 slices, so the numbers can be checked
+counts, edges = np.histogram(results["p_value"], bins=20, range=(0, 1))
+print("\n=== P-value histogram (20 slices of width 0.05) ===")
+for i in range(20):
+    print(f"{edges[i]:.2f} to {edges[i + 1]:.2f}: {counts[i]}")
+
+print("\nSaved figures/p_value_histogram.png")
