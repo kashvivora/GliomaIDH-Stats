@@ -21,6 +21,7 @@ Public TCGA Brain Lower Grade Glioma (PanCancer Atlas) from cBioPortal. The data
 
 ## Repository structure
 
+```text
 GliomaIDH-Stats/
 ├── data/
 │   ├── raw/                  # downloaded TCGA files (gitignored)
@@ -37,6 +38,7 @@ GliomaIDH-Stats/
 ├── .gitignore
 ├── notes.md                  # working notes, decisions, and rules log
 └── README.md
+```
 
 ## Setup
 
@@ -125,4 +127,3 @@ GliomaIDH-Stats/
 ## References
 
 - Brat et al. 2015. Comprehensive, Integrative Genomic Analysis of Diffuse Lower-Grade Gliomas. *NEJM*.
-- Ceccarelli et al. 2016. Molecular Profiling Reveals Biologically Discrete Subsets and Pathways of Progression in Diffuse Glioma. *Cell*.
